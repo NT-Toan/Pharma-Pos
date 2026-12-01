@@ -1,9 +1,9 @@
-using System.Collections;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace QLNT.Web.Pages;
 
+// Nạp danh mục và phục vụ các yêu cầu báo giá, kiểm tra voucher từ trang giỏ hàng.
 public sealed class IndexModel : PageModel
 {
     private readonly DatThuocBUS bus = new();
@@ -11,34 +11,18 @@ public sealed class IndexModel : PageModel
     public Dictionary<string, decimal> GiamTheoThuoc { get; private set; } =
         new(StringComparer.OrdinalIgnoreCase);
     public string? Loi { get; private set; }
-    public string? ThanhCong { get; private set; }
+    public List<LoaiThuoc> LoaiThuoc { get; private set; } = [];
 
-    [BindProperty] public string HoTen { get; set; } = string.Empty;
-    [BindProperty] public string SDT { get; set; } = string.Empty;
-    [BindProperty] public string DiaChi { get; set; } = string.Empty;
-    [BindProperty] public string? GhiChu { get; set; }
-    [BindProperty] public string? MaVoucher { get; set; }
-    [BindProperty] public string PhuongThucThanhToan { get; set; } = PhuongThucThanhToanCode.TaiCuaHang;
-    public bool LaPost => HttpContext.Request.Method == "POST";
+    public void OnGet() => NapThuoc();
 
-    public string SoLuongDaNhap(string maThuoc) =>
-        HttpContext.Request.Method == "POST"
-            ? HttpContext.Request.Form[$"soluong-{maThuoc}"].ToString()
-            : "0";
-
-    public void OnGet(int? don)
-    {
-        if (don is > 0)
-            ThanhCong = $"Đã đặt đơn #{don}. Thuốc đã được giữ trong kho; nhà thuốc sẽ liên hệ với bạn.";
-        NapThuoc();
-    }
-
+    // Trả kết quả kiểm tra voucher để trang giỏ hiển thị phản hồi ngay.
     public IActionResult OnGetVoucher(string? ma)
     {
         var ketQua = bus.XemVoucher(ma);
         return new JsonResult(new { hopLe = ketQua.HopLe, phanTram = ketQua.PhanTram, thongBao = ketQua.ThongBao });
     }
 
+    // Đọc các cặp mã thuốc:số lượng rồi chuyển cho BUS tính giá trên máy chủ.
     public IActionResult OnGetGia(string? gio, string? maVoucher)
     {
         var dong = new List<DongDatThuoc>();
@@ -53,6 +37,7 @@ public sealed class IndexModel : PageModel
         if (gia == null) return new JsonResult(new { hopLe = false, thongBao });
         return new JsonResult(new
         {
+            // Gửi cả tổng tiền và mức giảm theo từng thuốc để giao diện trình bày chi tiết.
             hopLe = true, gia.TongGoc, gia.GiamSanPham, gia.GiamHoaDon,
             gia.TongThanhToan, gia.PhanTramGiamHoaDon, gia.MaVoucher, gia.MaCTKMHD, gia.MucTienHD,
             cacDong = gia.ThanhTienTheoThuoc.Select(x => new { ma = x.Key, thanhTien = x.Value,
@@ -60,46 +45,16 @@ public sealed class IndexModel : PageModel
         });
     }
 
-    public IActionResult OnPost()
-    {
-        NapThuoc();
-        if (Loi != null)
-            return Page();
-        var cacDong = new List<DongDatThuoc>();
-        foreach (Thuoc thuoc in Thuoc)
-        {
-            string? soLuongNhap = Request.Form[$"soluong-{thuoc.MaThuoc}"].FirstOrDefault();
-            if (string.IsNullOrWhiteSpace(soLuongNhap) || soLuongNhap == "0")
-                continue;
-            if (!int.TryParse(soLuongNhap, out int soLuong) || soLuong < 0)
-            {
-                Loi = $"Số lượng của {thuoc.TenThuoc} không hợp lệ.";
-                return Page();
-            }
-            if (soLuong > 0)
-                cacDong.Add(new DongDatThuoc { MaThuoc = thuoc.MaThuoc, SoLuong = soLuong });
-        }
-
-        KetQuaDatThuoc ketQua = bus.Dat(new DonDatThuoc
-        {
-            HoTen = HoTen, SDT = SDT, DiaChi = DiaChi, GhiChu = GhiChu,
-            MaVoucher = MaVoucher, PhuongThucThanhToan = PhuongThucThanhToan
-        }, cacDong);
-        if (!ketQua.ThanhCong)
-        {
-            Loi = ketQua.ThongBao;
-            return Page();
-        }
-        return RedirectToPage("/Index", new { don = ketQua.MaDon });
-    }
-
     private void NapThuoc()
     {
         try
         {
+            // Làm mới danh sách trước khi lọc thuốc còn hàng và còn hạn để giá và tồn hiển thị theo dữ liệu mới.
             ThuocBUS.TaiLai();
-            ArrayList danhSach = bus.TimThuoc(string.Empty);
-            Thuoc = danhSach.Cast<Thuoc>().OrderBy(t => t.TenThuoc).ToList();
+            Thuoc = bus.TimThuoc(string.Empty).Cast<Thuoc>()
+                .OrderBy(t => t.TenThuoc).ToList();
+            LoaiThuoc = new LoaiThuocBUS().LayTatCa().Cast<LoaiThuoc>().OrderBy(l => l.TenLoai).ToList();
+            // Nạp lại chương trình giảm theo sản phẩm để hiển thị nhãn giảm giá trên thẻ thuốc.
             KMSanPhamBUS.TaiLai();
             CTKhuyenMaiBUS.TaiLai();
             var khuyenMai = new KMSanPhamBUS();

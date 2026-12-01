@@ -1,3 +1,5 @@
+@* Dùng route hiện tại để đánh dấu liên kết đang được xem trong thanh điều hướng. *@
+@{ var trang = ViewContext.RouteData.Values["page"]?.ToString(); }
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -14,22 +16,30 @@
                 <span><strong>Nhà thuốc QLNT</strong><small>Đặt thuốc dễ dàng · Xác nhận minh bạch</small></span>
             </a>
             <nav aria-label="Điều hướng chính">
-                <a asp-page="/Index">Đặt thuốc</a>
+                <a asp-page="/Index" aria-current="@(trang == "/Index" ? "page" : null)">Danh mục</a>
+                <a asp-page="/GioHang" aria-current="@(trang == "/GioHang" ? "page" : null)">Giỏ hàng <span id="nav-cart-count" hidden></span></a>
+                <a asp-page="/DonHang" aria-current="@(trang == "/DonHang" ? "page" : null)">Đơn đã đặt</a>
             </nav>
         </div>
     </header>
+    @* Mỗi Razor Page chèn nội dung riêng vào vùng chính. *@
     <main>@RenderBody()</main>
     <footer class="site-footer">
         <div class="footer-inner">
-            <p class="footer-brand"><strong>QLNT</strong> · Thuốc được giữ trong kho khi bạn đặt đơn thành công.</p>
-            <p class="footer-links">
-                Tư vấn Dược sĩ: <strong>1800 xxxx</strong> (7:00 – 22:00)
-                <span aria-hidden="true">·</span> <a asp-page="/ChinhSachDoiTra">Chính sách đổi trả</a>
-                <span aria-hidden="true">·</span> <a asp-page="/BaoMatThongTin">Bảo mật thông tin</a>
-            </p>
-            <p class="footer-note">Lưu ý: Đọc kỹ hướng dẫn sử dụng trước khi dùng. © 2026 QLNT.</p>
+            <p class="footer-brand"><strong>QLNT – An tâm chăm sóc, đồng hành sức khỏe</strong></p>
+            <p class="footer-description">Sản phẩm được giữ tại kho ngay sau khi đơn hàng được đặt thành công.</p>
+            <p class="footer-description"><strong>Hotline tư vấn dược sĩ:</strong> 1800 XXXX (7:00 – 22:00 hằng ngày)</p>
+            <nav class="footer-links" aria-label="Chính sách nhà thuốc">
+                <a asp-page="/ChinhSachDoiTra">Chính sách đổi trả</a>
+                <span aria-hidden="true">|</span>
+                <a asp-page="/BaoMatThongTin">Chính sách bảo mật thông tin</a>
+            </nav>
+            <p class="footer-note">Lưu ý: Đọc kỹ hướng dẫn sử dụng trước khi dùng. Tham khảo ý kiến bác sĩ hoặc dược sĩ khi cần thiết.</p>
+            <p class="footer-copyright">© 2026 QLNT. Bảo lưu mọi quyền.</p>
         </div>
     </footer>
+    @* Nạp mã giỏ dùng chung trước các script riêng của từng trang. *@
+    <script src="~/js/cart-storage.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
