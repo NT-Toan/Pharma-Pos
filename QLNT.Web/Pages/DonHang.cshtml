@@ -1,0 +1,64 @@
+@page
+@model QLNT.Web.Pages.DonHangModel
+@{
+    ViewData["Title"] = "Đơn đã đặt";
+    var don = Model.DonDangXem;
+}
+<div class="page-shell orders-page">
+    <div class="section-heading">
+        <h1>Đơn đã đặt</h1>
+        <a class="button button-outline" asp-page="/Index">Về danh mục thuốc</a>
+    </div>
+    @* Thông báo đơn đã được lưu chỉ xuất hiện khi vừa chuyển đến từ trang giỏ. *@
+    @if (Model.VuaDat && don != null)
+    {
+        <p class="notice notice-success" role="status">Đã đặt đơn #@don.MaDon. Thuốc đã được giữ trong kho. Nhà thuốc sẽ liên hệ với bạn.</p>
+    }
+    @if (Model.DonHang.Count == 0)
+    {
+        <p class="empty-state">Chưa có đơn thuốc nào trong phiên này.</p>
+    }
+    else
+    {
+        <div class="order-layout order-history">
+            <section class="cart-panel">
+                <h2>Lịch sử trong phiên này</h2>
+                @* Mỗi liên kết giữ mã đơn đang xem trong URL. *@
+                <ul class="order-links">
+                    @foreach (var muc in Model.DonHang)
+                    {
+                        <li><a asp-page="/DonHang" asp-route-id="@muc.MaDon" aria-current="@(muc == don ? "page" : null)">
+                            <strong>Đơn #@muc.MaDon</strong><span>@muc.NgayDat.ToString("dd/MM/yyyy HH:mm")</span>
+                        </a></li>
+                    }
+                </ul>
+            </section>
+            <section class="cart-panel">
+                @if (don == null)
+                {
+                    <p>Không tìm thấy đơn này trong phiên hiện tại.</p>
+                }
+                else
+                {
+                    <h2>Chi tiết đơn #@don.MaDon</h2>
+                    <p>@DonHangModel.TenThanhToan(don.PhuongThucThanhToan)</p>
+                    @* Hiện số lượng từng thuốc từ bản tóm tắt trong phiên. *@
+                    <ul class="order-items">
+                        @foreach (var thuoc in don.Thuoc)
+                        {
+                            <li>@thuoc.TenThuoc × @thuoc.SoLuong</li>
+                        }
+                    </ul>
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@* Chỉ xóa giỏ trên trình duyệt sau khi nhận được xác nhận đặt đơn thành công. *@
+@section Scripts {
+    @if (Model.VuaDat)
+    {
+        <script src="~/js/don-hang.js" asp-append-version="true"></script>
+    }
+}

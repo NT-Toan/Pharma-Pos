@@ -1,0 +1,98 @@
+@page
+@model QLNT.Web.Pages.GioHangModel
+@{
+    ViewData["Title"] = "Giỏ hàng";
+}
+<div class="page-shell">
+    <div class="section-heading">
+        <h1>Giỏ hàng</h1>
+        <a class="button button-outline" asp-page="/Index">Tiếp tục chọn thuốc</a>
+    </div>
+    @if (Model.Loi != null)
+    {
+        <p class="notice notice-error" role="alert">@Model.Loi</p>
+    }
+    @* Cung cấp URL báo giá và voucher để JavaScript gọi đúng handler. *@
+    <form method="post" id="order-form" data-catalog-loaded="@Model.DaTaiThuoc.ToString().ToLowerInvariant()"
+          data-postback="@Model.LaPost.ToString().ToLowerInvariant()"
+          data-quote-url="@Url.Page("/Index", "Gia")" data-voucher-url="@Url.Page("/Index", "Voucher")">
+        @* Dữ liệu thuốc do máy chủ cấp. JavaScript chỉ đưa ô số lượng của thuốc trong giỏ vào biểu mẫu. *@
+        <template id="catalog-data">
+            @foreach (var thuoc in Model.Thuoc)
+            {
+                <input class="quantity" type="number" name="soluong-@thuoc.MaThuoc"
+                       value="@Model.SoLuongDaNhap(thuoc.MaThuoc)" min="1" max="@Math.Min(thuoc.SoLuong, 999)"
+                       inputmode="numeric" data-name="@thuoc.TenThuoc"
+                       data-price="@thuoc.DonGia.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+            }
+        </template>
+        <div class="order-layout">
+            @* Danh sách thuốc được dựng từ giỏ đã lưu trong trình duyệt. *@
+            <section class="cart-panel" aria-labelledby="cart-title">
+                <h2 id="cart-title">Thuốc đã chọn</h2>
+                <ul class="cart-items" id="cart-items"></ul>
+                <p id="cart-empty" role="status">Giỏ hàng đang trống.</p>
+            </section>
+            <section class="checkout" aria-labelledby="checkout-title">
+                <div class="checkout-heading"><h2 id="checkout-title">Xác nhận đặt thuốc</h2></div>
+                <div class="checkout-content">
+                    @* Hiển thị tiền hàng và các khoản giảm từ kết quả báo giá. *@
+                    <div class="summary" aria-live="polite">
+                        <div><span>Đã chọn</span><strong id="selected-count">0 thuốc</strong></div>
+                        <div><span>Tiền hàng trước giảm</span><strong id="cart-subtotal">0 đ</strong></div>
+                        <div><span>Giảm giá sản phẩm</span><strong id="cart-product-discount">0 đ</strong></div>
+                        <div><span>Giảm giá hóa đơn</span><strong id="cart-discount">0 đ</strong></div>
+                        <p id="promotion-name">Chưa có khuyến mãi hóa đơn.</p>
+                        <div class="summary-total"><span>Tổng sau giảm</span><strong id="estimated-total">0 đ</strong></div>
+                        <p>Tổng tiền sẽ được tính lại khi bạn xác nhận đơn.</p>
+                    </div>
+                    <div class="field"><label asp-for="MaVoucher">Mã voucher (nếu có)</label>
+                        <div class="voucher-field"><input asp-for="MaVoucher" maxlength="20" placeholder="Nhập mã giảm giá" /><button type="button" id="apply-voucher">Áp dụng</button></div>
+                        <p class="voucher-message" id="voucher-message" role="status"></p>
+                    </div>
+                    <h3 class="contact-heading">Thông tin nhận hàng</h3>
+                    <div class="field"><label asp-for="HoTen">Họ và tên <span>*</span></label><input asp-for="HoTen" maxlength="100" autocomplete="name" required placeholder="Tên người nhận thuốc" /></div>
+                    <div class="field"><label asp-for="SDT">Số điện thoại <span>*</span></label><input asp-for="SDT" type="tel" inputmode="tel" pattern="[0-9]{9,15}" maxlength="15" autocomplete="tel" required placeholder="Ví dụ: 0901234567" /></div>
+                    @* Chọn tỉnh và xã để ghép vào địa chỉ đầy đủ gửi cùng biểu mẫu. *@
+                    <div class="address-picker" id="address-picker">
+                        <div class="field"><label for="province">Tỉnh/Thành phố <span>*</span></label><select id="province" disabled><option value="">Đang tải tỉnh/thành phố...</option></select></div>
+                        <div class="field"><label for="ward">Xã/Phường/Đặc khu <span>*</span></label><select id="ward" disabled><option value="">Chọn tỉnh/thành phố trước</option></select></div>
+                        <div class="field"><label for="address-detail">Số nhà, đường hoặc thôn/ấp <span>*</span></label><input id="address-detail" maxlength="120" autocomplete="address-line1" placeholder="Ví dụ: 140B Tổ 3, Ấp Xóm Chùa" /></div>
+                    </div>
+                    <div class="field"><label asp-for="DiaChi">Địa chỉ nhận hàng <span>*</span></label><input asp-for="DiaChi" maxlength="200" autocomplete="street-address" required placeholder="Địa chỉ đầy đủ sẽ hiện ở đây" /><small id="address-help" class="address-help" role="status">Đang tải danh sách tỉnh, xã từ API...</small></div>
+                    <div class="field"><label asp-for="GhiChu">Ghi chú</label><textarea asp-for="GhiChu" maxlength="500" rows="3" placeholder="Thời gian liên hệ hoặc lưu ý khác"></textarea></div>
+                    <fieldset class="payment-methods">
+                        <legend>Phương thức thanh toán</legend>
+                        <label><input type="radio" name="PhuongThucThanhToan" value="Online" checked="@(Model.PhuongThucThanhToan == "Online")" /> Chuyển khoản online (chờ nhà thuốc đối chiếu)</label>
+                        <label><input type="radio" name="PhuongThucThanhToan" value="TaiCuaHang" checked="@(Model.PhuongThucThanhToan == "TaiCuaHang")" /> Thanh toán tại cửa hàng</label>
+                        <label><input type="radio" name="PhuongThucThanhToan" value="COD" checked="@(Model.PhuongThucThanhToan == "COD")" /> COD – Thanh toán khi giao hàng</label>
+                    </fieldset>
+                    <button type="button" class="button button-primary" id="review-order" disabled>Xem lại đơn hàng</button>
+                    <p class="privacy-note">Chỉ gửi đơn khi bạn đồng ý để nhà thuốc liên hệ xác nhận.</p>
+                </div>
+            </section>
+        </div>
+        @* Bước xem lại số tiền, thuốc và thông tin liên hệ trước khi gửi đơn. *@
+        <dialog class="review-dialog" id="review-dialog" aria-labelledby="review-title">
+            <div class="review-content">
+                <h2 id="review-title">Xác nhận đơn hàng</h2>
+                <p>Kiểm tra lại thuốc, thông tin nhận hàng và số tiền tạm tính trước khi gửi.</p>
+                <ul id="review-items" class="review-items"></ul>
+                <div class="review-line"><span>Người nhận</span><strong id="review-customer"></strong></div>
+                <div class="review-line"><span>Số điện thoại</span><strong id="review-phone"></strong></div>
+                <div class="review-line"><span>Địa chỉ</span><strong id="review-address"></strong></div>
+                <div class="review-line"><span>Voucher</span><strong id="review-voucher"></strong></div>
+                <div class="review-line"><span>Thanh toán</span><strong id="review-payment"></strong></div>
+                <div class="review-line"><span>Giảm sản phẩm</span><strong id="review-product-discount"></strong></div>
+                <div class="review-line"><span>Khuyến mãi hóa đơn</span><strong id="review-promotion"></strong></div>
+                <div class="review-line review-total"><span>Tổng sau giảm</span><strong id="review-total"></strong></div>
+                <p class="review-note">Xác nhận gửi đơn sẽ giữ thuốc trong kho. Web chưa thu tiền tự động; nếu bạn chọn online, nhân viên sẽ đối chiếu khoản chuyển trước khi xác nhận đã thanh toán.</p>
+                <div class="review-actions"><button type="button" class="button button-outline" id="back-to-order">Quay lại chỉnh sửa</button><button type="submit" class="button button-primary" id="confirm-order">Xác nhận gửi đơn</button></div>
+            </div>
+        </dialog>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/gio-hang.js" asp-append-version="true"></script>
+}
