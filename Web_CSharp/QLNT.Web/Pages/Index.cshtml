@@ -1,0 +1,85 @@
+@page
+@* Dùng IndexModel ở Index.cshtml.cs để lấy danh sách thuốc, loại thuốc và dữ liệu giảm giá. *@
+@model QLNT.Web.Pages.IndexModel
+@{
+    ViewData["Title"] = "Danh mục thuốc";
+}
+<div class="page-shell">
+    <section class="intro">
+        <div>
+            <h1>Đặt thuốc tại Nhà thuốc QLNT</h1>
+            <p class="intro-copy">Tìm thuốc, xem số lượng còn hàng và chọn sản phẩm cần đặt.</p>
+        </div>
+        <a class="button button-outline" asp-page="/GioHang">Xem giỏ hàng →</a>
+    </section>
+
+    @* Chỉ hiện thông báo khi phần nạp danh mục báo lỗi. *@
+    @if (Model.Loi != null)
+    {
+        <p class="notice notice-error" role="alert">@Model.Loi</p>
+    }
+    <section aria-labelledby="catalog-title">
+        <div class="section-heading">
+            <h2 id="catalog-title">Danh mục thuốc</h2>
+            <span class="count-pill" id="catalog-count">@Model.Thuoc.Count thuốc</span>
+        </div>
+        @* Bộ lọc hoạt động trên các thẻ thuốc đã được máy chủ dựng. *@
+        <div class="catalog-filters">
+            <label class="search-box">
+                <span class="search-icon" aria-hidden="true">⌕</span>
+                <input type="search" id="search" placeholder="Tìm theo tên hoặc mã thuốc" aria-label="Tìm thuốc" />
+            </label>
+            <select id="category" aria-label="Loại thuốc">
+                <option value="">Tất cả loại thuốc</option>
+                @* Tạo một lựa chọn lọc cho từng loại thuốc. *@
+                @foreach (var loai in Model.LoaiThuoc)
+                {
+                    <option value="@loai.MaLoai">@loai.TenLoai</option>
+                }
+            </select>
+        </div>
+        @* Mỗi thẻ mang mã, tên và loại thuốc để JavaScript tìm kiếm, lọc và thêm vào giỏ. *@
+        <div class="product-list" id="product-list">
+            @foreach (var thuoc in Model.Thuoc)
+            {
+                var giam = Model.GiamTheoThuoc.GetValueOrDefault(thuoc.MaThuoc);
+                <article class="product" data-code="@thuoc.MaThuoc" data-name="@thuoc.TenThuoc"
+                         data-category="@thuoc.MaLoai">
+                    <div class="product-photo">
+                        <span>Ảnh minh họa</span>
+                    </div>
+                    <div class="product-info">
+                        <div class="product-title"><h3>@thuoc.TenThuoc</h3><span class="product-code">@thuoc.MaThuoc</span></div>
+                        <p>Còn @thuoc.SoLuong trong kho</p>
+                        @* Hiện nhãn phần trăm giảm khi thuốc đang có khuyến mãi. *@
+                        @if (giam > 0)
+                        {
+                            <span class="promotion-badge">Giảm @giam.ToString("0.##")%</span>
+                        }
+                    </div>
+                    <div class="product-action">
+                        <strong>@thuoc.DonGia.ToString("N0") ₫</strong>
+                        @* Nhập tối đa bằng tồn kho và không vượt 999 đơn vị cho một loại thuốc. *@
+                        <label>Số lượng <input class="quantity" type="number" value="1" min="1"
+                               max="@Math.Min(thuoc.SoLuong, 999)" inputmode="numeric" required
+                               aria-label="Số lượng @thuoc.TenThuoc" /></label>
+                        <button type="button" class="add-to-cart">Thêm vào giỏ</button>
+                    </div>
+                    <small class="product-feedback" aria-live="polite"></small>
+                </article>
+            }
+        </div>
+        <p class="empty-state" id="search-empty" hidden="@(Model.Thuoc.Count > 0)">Không tìm thấy thuốc phù hợp.</p>
+        @* JavaScript hiện thanh phân trang khi có hơn tám kết quả. *@
+        <nav class="catalog-pagination" id="catalog-pagination" aria-label="Phân trang danh mục thuốc" hidden>
+            <button type="button" id="previous-page" aria-label="Trang trước">‹</button>
+            <span id="current-page" aria-live="polite" aria-atomic="true">1</span>
+            <button type="button" id="next-page" aria-label="Trang sau">›</button>
+        </nav>
+    </section>
+</div>
+
+@* Nạp danh-muc.js để tìm kiếm, phân trang và thêm thuốc vào giỏ. *@
+@section Scripts {
+    <script src="~/js/danh-muc.js" asp-append-version="true"></script>
+}

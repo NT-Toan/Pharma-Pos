@@ -1,0 +1,8 @@
+@page
+@* Trang thông báo dùng khi máy chủ gặp lỗi chưa được xử lý. *@
+@{
+    @* Đặt tiêu đề tab khi trang lỗi được mở. *@
+    ViewData["Title"] = "Có lỗi xảy ra";
+}
+@* Hiện thông báo lỗi chung và nút quay về danh mục thuốc. *@
+<div class="page-shell"><h1>Trang chưa tải được</h1><p>Vui lòng thử lại sau.</p><a class="button button-primary" asp-page="/Index">Về trang đặt thuốc</a></div>
